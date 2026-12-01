@@ -190,16 +190,16 @@ const el=()=>elapsed+(startedAt==null?0:now()-startedAt);
 // Playing a silent looping <audio> from the tap switches the page to the media channel.
 let keep=null;
 // WAV data URI, 8-bit mono: a sine at freq Hz (0 = silence) lasting dur seconds.
-function wav(freq,dur){const r=8000,n=Math.round(r*dur),b=new Uint8Array(44+n);const w=(o,v,l)=>{for(let i=0;i<l;i++)b[o+i]=(v>>(8*i))&255};
-  [..."RIFF"].forEach((c,i)=>b[i]=c.charCodeAt(0));w(4,36+n,4);[..."WAVEfmt "].forEach((c,i)=>b[8+i]=c.charCodeAt(0));
-  w(16,16,4);w(20,1,2);w(22,1,2);w(24,r,4);w(28,r,4);w(32,1,2);w(34,8,2);[..."data"].forEach((c,i)=>b[36+i]=c.charCodeAt(0));w(40,n,4);
-  for(let i=0;i<n;i++)b[44+i]=128+(freq?Math.round(90*Math.sin(2*Math.PI*freq*i/r)*Math.min(1,(n-i)/400)):0);
+function wav(freq,dur){const r=8000,n=Math.round(r*dur),b=new Uint8Array(44+2*n);const w=(o,v,l)=>{for(let i=0;i<l;i++)b[o+i]=(v>>(8*i))&255};
+  [..."RIFF"].forEach((c,i)=>b[i]=c.charCodeAt(0));w(4,36+2*n,4);[..."WAVEfmt "].forEach((c,i)=>b[8+i]=c.charCodeAt(0));
+  w(16,16,4);w(20,1,2);w(22,1,2);w(24,r,4);w(28,2*r,4);w(32,2,2);w(34,16,2);[..."data"].forEach((c,i)=>b[36+i]=c.charCodeAt(0));w(40,2*n,4);
+  for(let i=0;i<n;i++){const v=freq?Math.round(12000*Math.sin(2*Math.PI*freq*i/r)*Math.min(1,(n-i)/400)):0;w(44+2*i,v&65535,2)}
   return "data:audio/wav;base64,"+btoa(String.fromCharCode(...b))}
 // Fallback for browsers (desktop Safari) where Web Audio stays suspended: plain <audio> elements, primed during the tap.
 let pads={};
 function initAudio(){
-  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume?.();
-    const o=ctx.createOscillator(),g=ctx.createGain();g.gain.value=0;o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.01)}catch{}
+  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume?.();window.ctxErr=null;
+    const o=ctx.createOscillator(),g=ctx.createGain();g.gain.value=0;o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.01)}catch(e){window.ctxErr=String(e)}
   try{keep=keep||Object.assign(new Audio(),{src:wav(0,1),loop:true});keep.play().catch(()=>{})}catch{}
   try{if(!pads[520])for(const [f,d] of [[520,.15],[880,.45]]){const a=new Audio(wav(f,d));pads[f]=a;a.play().then(()=>{a.pause();a.currentTime=0}).catch(()=>{})}}catch{}
 }
@@ -258,8 +258,8 @@ $("#exit").onclick=()=>{cancelAnimationFrame(raf);unlock();startedAt=null;$("#ru
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&startedAt!=null){lock();ctx?.resume?.()}});
 $("#testSnd").onclick=async()=>{
   const out=[];initAudio();beep(660,.3);
-  out.push("webaudio: "+(ctx?ctx.state:"unavailable"));
-  try{const a=pads[880];a.currentTime=0;await a.play();out.push("audio element: playing")}catch(e){out.push("audio element: "+(e.name||e))}
+  out.push("webaudio: "+(ctx?ctx.state:"unavailable")+(window.ctxErr?" ("+window.ctxErr+")":"")+" ctor="+typeof window.AudioContext+"/"+typeof window.webkitAudioContext);
+  try{const a=pads[880];a.currentTime=0;await a.play();out.push("audio element: playing")}catch(e){out.push("audio element: "+(e.name||e)+" "+(e.message||"")+" err="+(pads[880]?.error?.code??"-"))}
   $("#sndInfo").textContent=out.join(" · ");
 };
 render();
