@@ -1,5 +1,5 @@
 # Round Timer
 
-Single-file round timer (per-round durations, rests, repeats, presets, beeps). Published as a Claude artifact: https://claude.ai/artifact/CLtoFeJaSbxRPxu9bfj9H3
+Single-file round timer: per-round durations and rests, repeats, saved presets, beeps and a big countdown screen.
 
-Known issue: no sound on desktop Safari (macOS); works on iOS.
+Live: https://ttunua.github.io/round-timer/
