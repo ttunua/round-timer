@@ -47,7 +47,8 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px
 .total{font-variant-numeric:tabular-nums;color:var(--muted)}
 .hint{color:var(--muted);font-size:13px;margin:0}
 /* run view */
-#run{position:fixed;inset:0;background:var(--bg);z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;
+/* In normal flow, not position:fixed: iOS Safari mis-maps touches on fixed layers after a rotation. */
+#run{min-height:100vh;min-height:100dvh;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;
   padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 #run.rest{--accent:var(--rest)}
 #run.flash{background:var(--accent)} #run.flash #clock,#run.flash #rcount,#run.flash #rnext{color:var(--accent-fg)}
@@ -59,7 +60,7 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px
 .ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
 .ctl button{min-width:76px;min-height:52px}
 .ctl .primary{min-width:130px}
-#run{overflow-y:auto}
+body.running{padding:0}
 /* Short screens (phone on its side): tighter spacing and smaller buttons so everything fits without scrolling */
 @media (max-height:480px){#run{gap:6px}.ctl{margin-top:2px}.ctl button{min-height:40px;min-width:64px}.ctl .primary{min-width:100px}#exit{min-height:32px;padding:2px 12px}}
 @media (prefers-reduced-motion:no-preference){#bar i{transition:width .2s linear}}
@@ -262,7 +263,7 @@ function tick(){
   raf=requestAnimationFrame(tick);
 }
 $("#start").onclick=()=>{
-  segs=buildSegments(rounds,repeat);$("#edit").hidden=true;$("#run").hidden=false;
+  segs=buildSegments(rounds,repeat);$("#edit").hidden=true;$("#run").hidden=false;document.body.classList.add("running");
   go(0);cancelAnimationFrame(raf);tick();
   initAudio();lock(); // audio and wake lock are optional; a failure must not block the timer
 };
@@ -274,7 +275,7 @@ $("#skip").onclick=()=>go(idx+1);
 $("#back").onclick=()=>{ // past 3s into a segment restarts it, otherwise previous one
   if(idx<segs.length&&el()>3)go(idx);else go(idx>=segs.length?segs.length-1:idx-1)};
 $("#plus").onclick=()=>{if(idx<segs.length)elapsed-=10};
-$("#exit").onclick=()=>{cancelAnimationFrame(raf);unlock();startedAt=null;$("#run").hidden=true;$("#edit").hidden=false};
+$("#exit").onclick=()=>{cancelAnimationFrame(raf);unlock();startedAt=null;$("#run").hidden=true;$("#edit").hidden=false;document.body.classList.remove("running")};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&startedAt!=null){lock();ctx?.resume?.()}});
 $("#testSnd").onclick=async()=>{
   const out=[];initAudio();beep(660,.3);speak("sound test");out.push("speech: "+(window.speechSynthesis?"available":"unavailable"));
