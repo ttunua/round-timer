@@ -76,6 +76,7 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px
     <div class="row"><button id="add">+ Add round</button></div>
   </div>
 
+  <div class="row"><button id="testSnd">Test sound</button><span class="hint" id="sndInfo"></span></div>
   <button class="primary" id="start" style="min-height:52px;font-size:17px">Start</button>
   <p class="hint">Rest runs after each round except the last. Beeps sound in the final 3 seconds. Presets are saved on this device.</p>
 </main>
@@ -255,5 +256,11 @@ $("#back").onclick=()=>{ // past 3s into a segment restarts it, otherwise previo
 $("#plus").onclick=()=>{if(idx<segs.length)elapsed-=10};
 $("#exit").onclick=()=>{cancelAnimationFrame(raf);unlock();startedAt=null;$("#run").hidden=true;$("#edit").hidden=false};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&startedAt!=null){lock();ctx?.resume?.()}});
+$("#testSnd").onclick=async()=>{
+  const out=[];initAudio();beep(660,.3);
+  out.push("webaudio: "+(ctx?ctx.state:"unavailable"));
+  try{const a=pads[880];a.currentTime=0;await a.play();out.push("audio element: playing")}catch(e){out.push("audio element: "+(e.name||e))}
+  $("#sndInfo").textContent=out.join(" · ");
+};
 render();
 </script>
