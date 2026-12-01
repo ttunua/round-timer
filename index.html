@@ -51,14 +51,17 @@ input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px
   padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 #run.rest{--accent:var(--rest)}
 #run.flash{background:var(--accent)} #run.flash #clock,#run.flash #rcount,#run.flash #rnext{color:var(--accent-fg)}
-#clock{font:700 clamp(84px,30vw,220px)/1 var(--display);font-variant-numeric:tabular-nums;color:var(--accent)}
-#rname{font:700 clamp(24px,7vw,44px)/1.1 var(--display);text-wrap:balance}
+#clock{font:700 clamp(56px,min(30vw,36vh),220px)/1 var(--display);font-variant-numeric:tabular-nums;color:var(--accent)}
+#rname{font:700 clamp(20px,min(7vw,7vh),44px)/1.1 var(--display);text-wrap:balance}
 #rcount{color:var(--muted)} #rnext{color:var(--muted);font-size:14px}
 #bar{width:min(420px,100%);height:6px;background:var(--line);border-radius:3px;overflow:hidden}
 #bar i{display:block;height:100%;background:var(--accent);width:0}
 .ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
 .ctl button{min-width:76px;min-height:52px}
 .ctl .primary{min-width:130px}
+#run{overflow-y:auto}
+/* Short screens (phone on its side): tighter spacing and smaller buttons so everything fits without scrolling */
+@media (max-height:480px){#run{gap:6px}.ctl{margin-top:2px}.ctl button{min-height:40px;min-width:64px}.ctl .primary{min-width:100px}#exit{min-height:32px;padding:2px 12px}}
 @media (prefers-reduced-motion:no-preference){#bar i{transition:width .2s linear}}
 </style>
 
