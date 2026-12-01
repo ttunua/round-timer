@@ -209,14 +209,19 @@ function initAudio(){
   try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume?.();window.ctxErr=null;
     const o=ctx.createOscillator(),g=ctx.createGain();g.gain.value=0;o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.01)}catch(e){window.ctxErr=String(e)}
   try{keep=keep||Object.assign(new Audio(),{src:wav(0,1),loop:true});keep.play().catch(()=>{})}catch{}
-  try{if(!pads[520])for(const [f,d] of [[520,.15],[880,.45]]){const a=new Audio(wav(f,d));pads[f]=a;a.play().then(()=>{a.pause();a.currentTime=0}).catch(()=>{})}}catch{}
+  try{if(!pads[520])for(const [f,d] of [[520,.15],[880,.45]]){const a=new Audio();pads[f]=a;
+    const ext=a.canPlayType('audio/mp4; codecs="mp4a.40.2"')?"m4a":"wav";
+    a.src="beep-"+f+"."+ext; // real same-origin file first; the in-page WAV is the backup
+    a.onerror=()=>{if(!a.src.startsWith("data:"))a.src=wav(f,d)};
+    a.play().then(()=>{a.pause();a.currentTime=0}).catch(()=>{})}}catch{}
 }
 function flash(){const r=$("#run");r.classList.add("flash");setTimeout(()=>r.classList.remove("flash"),180)}
 // Lockdown Mode removes Web Audio and rejects audio clips; speech may still work, and the flash always does.
 function speak(t){try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}catch{}}
 function beep(freq,len){
-  flash();if(!ctx){speak(len>.3?"go":"beep");return}
-  try{if(ctx&&ctx.state!=="running"){ctx.resume?.();const a=pads[freq>600?880:520];if(a){a.currentTime=0;a.play().catch(()=>{})}}}catch{}
+  flash();
+  try{if(!ctx||ctx.state!=="running"){ctx?.resume?.();const a=pads[freq>600?880:520];
+    if(a){a.currentTime=0;a.play().catch(()=>{if(!ctx)speak(len>.3?"go":"beep")})}else if(!ctx)speak(len>.3?"go":"beep")}}catch{}
   try{if(!ctx)return;
     const o=ctx.createOscillator(),g=ctx.createGain();
     o.frequency.value=freq;g.gain.setValueAtTime(.3,ctx.currentTime);
@@ -271,7 +276,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&startedAt
 $("#testSnd").onclick=async()=>{
   const out=[];initAudio();beep(660,.3);speak("sound test");out.push("speech: "+(window.speechSynthesis?"available":"unavailable"));
   out.push("webaudio: "+(ctx?ctx.state:"unavailable")+(window.ctxErr?" ("+window.ctxErr+")":"")+" ctor="+typeof window.AudioContext+"/"+typeof window.webkitAudioContext);
-  try{const a=pads[880];a.currentTime=0;await a.play();out.push("audio element: playing")}catch(e){out.push("audio element: "+(e.name||e)+" "+(e.message||"")+" err="+(pads[880]?.error?.code??"-"))}
+  try{const a=pads[880];a.currentTime=0;await a.play();out.push("audio element ("+pads[880].currentSrc.split("/").pop().slice(0,24)+"): playing")}catch(e){out.push("audio element ("+(pads[880]?.currentSrc||"").split("/").pop().slice(0,24)+"): "+(e.name||e)+" "+(e.message||"")+" err="+(pads[880]?.error?.code??"-"))}
   $("#sndInfo").textContent=out.join(" · ");
 };
 render();
