@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Round Timer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<script>try{const a=JSON.parse(localStorage.getItem("rt.accent"));if(a)document.documentElement.dataset.accent=a}catch{}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one column. Editor view lists rounds + presets; run view is a full-screen countdown. */
+:root{
+  --bg:#f3f4f1; --surface:#ffffff; --fg:#17201c; --muted:#5d6a63; --line:#d9ded8;
+  --accent:#0b7a53; --accent-fg:#ffffff; --rest:#b45f06; --danger:#b3261e;
+  --display:"Space Grotesk","Inter",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101512; --surface:#18201b; --fg:#e8eee9; --muted:#97a69d; --line:#2a352e;
+  --accent:#3ddc97; --accent-fg:#06281a; --rest:#f0a04b; --danger:#ff8a80; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101512; --surface:#18201b; --fg:#e8eee9; --muted:#97a69d; --line:#2a352e;
+  --accent:#3ddc97; --accent-fg:#06281a; --rest:#f0a04b; --danger:#ff8a80; color-scheme:dark}
+/* Accent colour choice (editor "Colour" swatches); default green is the base palette above. */
+:root[data-accent="blue"]{--accent:#1f5fcc;--accent-fg:#fff}
+:root[data-accent="violet"]{--accent:#6d3fc4;--accent-fg:#fff}
+:root[data-accent="pink"]{--accent:#b8306f;--accent-fg:#fff}
+:root[data-accent="red"]{--accent:#c0362c;--accent-fg:#fff}
+:root[data-accent="teal"]{--accent:#0e7480;--accent-fg:#fff}
+@media (prefers-color-scheme:dark){
+  :root[data-accent="blue"]:not([data-theme="light"]){--accent:#7aaaff;--accent-fg:#0a1d40}
+  :root[data-accent="violet"]:not([data-theme="light"]){--accent:#b79cff;--accent-fg:#22114a}
+  :root[data-accent="pink"]:not([data-theme="light"]){--accent:#ff8cc0;--accent-fg:#43102a}
+  :root[data-accent="red"]:not([data-theme="light"]){--accent:#ff8a7a;--accent-fg:#470f0a}
+  :root[data-accent="teal"]:not([data-theme="light"]){--accent:#4fd6e3;--accent-fg:#06292e}}
+:root[data-theme="dark"][data-accent="blue"]{--accent:#7aaaff;--accent-fg:#0a1d40}
+:root[data-theme="dark"][data-accent="violet"]{--accent:#b79cff;--accent-fg:#22114a}
+:root[data-theme="dark"][data-accent="pink"]{--accent:#ff8cc0;--accent-fg:#43102a}
+:root[data-theme="dark"][data-accent="red"]{--accent:#ff8a7a;--accent-fg:#470f0a}
+:root[data-theme="dark"][data-accent="teal"]{--accent:#4fd6e3;--accent-fg:#06292e}
+.swatches{display:flex;gap:10px;flex-wrap:wrap}
+.swatches button{width:40px;min-height:40px;padding:0;border-radius:50%;border:2px solid var(--line);background:var(--sw)}
+.swatches button[aria-pressed="true"]{border-color:var(--fg);box-shadow:inset 0 0 0 3px var(--surface)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+:root{color-scheme:light}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 var(--body);
+  padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font:700 26px/1.1 var(--display);margin:0}
+h2{font:600 12px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600}
+button.icon{padding:0;width:36px;min-height:36px}
+button:disabled{opacity:.4;cursor:default}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:40px;min-width:0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.round{display:grid;grid-template-columns:1fr auto;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.round:last-child{border-bottom:0;padding-bottom:0}
+.round .name{grid-column:1/-1;font-weight:600}
+.fields{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fields label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}
+.fields input{width:84px;font-variant-numeric:tabular-nums}
+.acts{display:flex;gap:4px;align-items:flex-end}
+.total{font-variant-numeric:tabular-nums;color:var(--muted)}
+.hint{color:var(--muted);font-size:13px;margin:0}
+/* run view */
+/* In normal flow, not position:fixed: iOS Safari mis-maps touches on fixed layers after a rotation. */
+#run{min-height:100vh;min-height:100dvh;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#run.rest{--accent:var(--rest)}
+#run.flash{background:var(--accent)} #run.flash #clock,#run.flash #rcount,#run.flash #rnext{color:var(--accent-fg)}
+#clock{font:700 clamp(56px,min(30vw,36vh),220px)/1 var(--display);font-variant-numeric:tabular-nums;color:var(--accent)}
+#rname{font:700 clamp(20px,min(7vw,7vh),44px)/1.1 var(--display);text-wrap:balance}
+#rcount{color:var(--muted)} #rnext{color:var(--muted);font-size:14px}
+#bar{width:min(420px,100%);height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+#bar i{display:block;height:100%;background:var(--accent);width:0}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.ctl button{min-width:76px;min-height:52px}
+.ctl .primary{min-width:130px}
+body.running{padding:0}
+/* Short screens (phone on its side): tighter spacing and smaller buttons so everything fits without scrolling */
+@media (max-height:480px){#run{gap:6px}.ctl{margin-top:2px}.ctl button{min-height:40px;min-width:64px}.ctl .primary{min-width:100px}#exit{min-height:32px;padding:2px 12px}}
+@media (prefers-reduced-motion:no-preference){#bar i{transition:width .2s linear}}
+</style>
+
+<main id="edit">
+  <div class="head"><h1>Round Timer</h1><span class="total" id="total"></span></div>
+
+  <div class="panel">
+    <div class="row"><h2>Presets</h2></div>
+    <div class="row">
+      <select id="presetSel" aria-label="Saved presets"></select>
+      <button id="loadP">Load</button><button id="delP">Delete</button>
+    </div>
+    <div class="row">
+      <input id="presetName" placeholder="Preset name" aria-label="Preset name" style="flex:1">
+      <button id="saveP">Save current</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="head"><h2>Rounds</h2>
+      <label class="row" style="gap:6px">Repeat set ×<input id="repeat" type="number" min="1" max="99" value="1" style="width:64px"></label></div>
+    <div id="list"></div>
+    <div class="row"><button id="add">+ Add round</button></div>
+  </div>
+
+  <div class="panel">
+    <h2 id="colLbl">Colour</h2>
+    <div class="swatches" id="swatches" role="group" aria-labelledby="colLbl"></div>
+  </div>
+
+  <div class="row"><button id="testSnd">Test sound</button><span class="hint" id="sndInfo"></span></div>
+  <button class="primary" id="start" style="min-height:52px;font-size:17px">Start</button>
+  <p class="hint">Rest runs after each round except the last. Beeps sound in the final 3 seconds. Presets are saved on this device.</p>
+</main>
+
+<section id="run" hidden>
+  <div id="rcount"></div>
+  <div id="rname"></div>
+  <div id="clock">0:00</div>
+  <div id="bar"><i></i></div>
+  <div id="rnext"></div>
+  <div class="ctl">
+    <button id="back">Back</button>
+    <button class="primary" id="pp">Pause</button>
+    <button id="skip">Skip</button>
+    <button id="plus">+10s</button>
+  </div>
+  <button id="exit">End</button>
+</section>
+
+<script>
+const $=s=>document.querySelector(s);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+let rounds=store.get("rt.rounds",[
+  {id:uid(),name:"Round 1",durationSec:180,restSec:60},
+  {id:uid(),name:"Round 2",durationSec:180,restSec:60},
+  {id:uid(),name:"Round 3",durationSec:180,restSec:0}]);
+let repeat=store.get("rt.repeat",1);
+let presets=store.get("rt.presets",[]);
+
+// Pure engine part: turn rounds into the ordered list of work/rest segments.
+function buildSegments(rounds,repeat){
+  const segs=[],n=rounds.length*repeat;let k=0;
+  for(let r=0;r<repeat;r++)for(const x of rounds){
+    k++;segs.push({kind:"work",name:x.name,dur:x.durationSec,n:k,of:n});
+    if(x.restSec>0&&k<n)segs.push({kind:"rest",name:"Rest",dur:x.restSec,n:k,of:n});
+  }
+  return segs;
+}
+console.assert(buildSegments([{name:"a",durationSec:10,restSec:5}],2).length===3,"rest skipped after last round");
+
+function save(){store.set("rt.rounds",rounds);store.set("rt.repeat",repeat);}
+function render(){
+  const list=$("#list");list.textContent="";
+  rounds.forEach((r,i)=>{
+    const d=document.createElement("div");d.className="round";
+    d.innerHTML=`<input class="name" aria-label="Round name" value="">
+      <div class="fields">
+        <label>Minutes<input type="number" min="0" data-k="m" aria-label="Minutes"></label>
+        <label>Seconds<input type="number" min="0" max="59" data-k="s" aria-label="Seconds"></label>
+        <label>Rest (sec)<input type="number" min="0" data-k="r" aria-label="Rest seconds"></label>
+      </div>
+      <div class="acts">
+        <button class="icon" data-a="up" aria-label="Move up">↑</button>
+        <button class="icon" data-a="down" aria-label="Move down">↓</button>
+        <button class="icon" data-a="dup" aria-label="Duplicate">⧉</button>
+        <button class="icon" data-a="del" aria-label="Delete">✕</button>
+      </div>`;
+    d.querySelector(".name").value=r.name;
+    d.querySelector('[data-k=m]').value=Math.floor(r.durationSec/60);
+    d.querySelector('[data-k=s]').value=r.durationSec%60;
+    d.querySelector('[data-k=r]').value=r.restSec||0;
+    d.querySelector(".name").oninput=e=>{r.name=e.target.value;save()};
+    const dur=()=>{r.durationSec=Math.max(1,(+d.querySelector('[data-k=m]').value||0)*60+(+d.querySelector('[data-k=s]').value||0));save();totals()};
+    d.querySelector('[data-k=m]').oninput=dur;d.querySelector('[data-k=s]').oninput=dur;
+    d.querySelector('[data-k=r]').oninput=e=>{r.restSec=Math.max(0,+e.target.value||0);save();totals()};
+    d.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{
+      const a=b.dataset.a;
+      if(a==="up"&&i>0)[rounds[i-1],rounds[i]]=[rounds[i],rounds[i-1]];
+      if(a==="down"&&i<rounds.length-1)[rounds[i+1],rounds[i]]=[rounds[i],rounds[i+1]];
+      if(a==="dup")rounds.splice(i+1,0,{...r,id:uid()});
+      if(a==="del")rounds.splice(i,1);
+      save();render();
+    });
+    list.append(d);
+  });
+  $("#repeat").value=repeat;totals();renderPresets();
+}
+function totals(){
+  const t=buildSegments(rounds,repeat).reduce((a,s)=>a+s.dur,0);
+  $("#total").textContent=`${rounds.length*repeat} rounds · ${fmt(t)} total`;
+  $("#start").disabled=!rounds.length;
+}
+function renderPresets(){
+  const s=$("#presetSel");s.textContent="";
+  if(!presets.length){s.innerHTML="<option value=''>No saved presets</option>";}
+  presets.forEach((p,i)=>{const o=document.createElement("option");o.value=i;o.textContent=p.name;s.append(o)});
+  $("#loadP").disabled=$("#delP").disabled=!presets.length;
+}
+$("#add").onclick=()=>{rounds.push({id:uid(),name:"Round "+(rounds.length+1),durationSec:60,restSec:0});save();render()};
+$("#repeat").oninput=e=>{repeat=Math.min(99,Math.max(1,+e.target.value||1));save();totals()};
+$("#saveP").onclick=()=>{
+  const name=$("#presetName").value.trim();if(!name)return $("#presetName").focus();
+  const p={id:uid(),name,rounds:structuredClone(rounds),repeat};
+  const i=presets.findIndex(x=>x.name===name);i>=0?presets[i]=p:presets.push(p);
+  store.set("rt.presets",presets);renderPresets();$("#presetSel").value=presets.findIndex(x=>x.name===name);
+};
+$("#loadP").onclick=()=>{const p=presets[+$("#presetSel").value];if(!p)return;
+  rounds=p.rounds.map(r=>({...r,id:uid()}));repeat=p.repeat||1;$("#presetName").value=p.name;save();render()};
+$("#delP").onclick=()=>{presets.splice(+$("#presetSel").value,1);store.set("rt.presets",presets);renderPresets()};
+
+// ---- Run screen. Time comes from timestamps, not tick counts, so it never drifts.
+let segs=[],idx=0,elapsed=0,startedAt=null,raf=0,lastBeep=-1,wake=null,ctx=null;
+const now=()=>performance.now()/1000;
+const cur=()=>segs[idx];
+const el=()=>elapsed+(startedAt==null?0:now()-startedAt);
+
+// iOS mutes Web Audio when the ring switch is on and suspends it after interruptions.
+// Playing a silent looping <audio> from the tap switches the page to the media channel.
+let keep=null;
+// WAV data URI, 8-bit mono: a sine at freq Hz (0 = silence) lasting dur seconds.
+function wav(freq,dur){const r=8000,n=Math.round(r*dur),b=new Uint8Array(44+2*n);const w=(o,v,l)=>{for(let i=0;i<l;i++)b[o+i]=(v>>(8*i))&255};
+  [..."RIFF"].forEach((c,i)=>b[i]=c.charCodeAt(0));w(4,36+2*n,4);[..."WAVEfmt "].forEach((c,i)=>b[8+i]=c.charCodeAt(0));
+  w(16,16,4);w(20,1,2);w(22,1,2);w(24,r,4);w(28,2*r,4);w(32,2,2);w(34,16,2);[..."data"].forEach((c,i)=>b[36+i]=c.charCodeAt(0));w(40,2*n,4);
+  for(let i=0;i<n;i++){const v=freq?Math.round(12000*Math.sin(2*Math.PI*freq*i/r)*Math.min(1,(n-i)/400)):0;w(44+2*i,v&65535,2)}
+  return "data:audio/wav;base64,"+btoa(String.fromCharCode(...b))}
+// Fallback for browsers (desktop Safari) where Web Audio stays suspended: plain <audio> elements, primed during the tap.
+let pads={};
+function initAudio(){
+  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume?.();window.ctxErr=null;
+    const o=ctx.createOscillator(),g=ctx.createGain();g.gain.value=0;o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.01)}catch(e){window.ctxErr=String(e)}
+  try{keep=keep||Object.assign(new Audio(),{src:wav(0,1),loop:true});keep.play().catch(()=>{})}catch{}
+  try{if(!pads[520])for(const [f,d] of [[520,.15],[880,.45]]){const a=new Audio();pads[f]=a;
+    const ext=a.canPlayType('audio/mp4; codecs="mp4a.40.2"')?"m4a":"wav";
+    a.src="../beep-"+f+"."+ext; // real same-origin file first; the in-page WAV is the backup
+    a.onerror=()=>{if(!a.src.startsWith("data:"))a.src=wav(f,d)};
+    a.play().then(()=>{a.pause();a.currentTime=0}).catch(()=>{})}}catch{}
+}
+function flash(){const r=$("#run");r.classList.add("flash");setTimeout(()=>r.classList.remove("flash"),180)}
+// Lockdown Mode removes Web Audio and rejects audio clips; speech may still work, and the flash always does.
+function speak(t){try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(t))}catch{}}
+function beep(freq,len){
+  flash();
+  try{if(!ctx||ctx.state!=="running"){ctx?.resume?.();const a=pads[freq>600?880:520];
+    if(a){a.currentTime=0;a.play().catch(()=>{if(!ctx)speak(len>.3?"go":"beep")})}else if(!ctx)speak(len>.3?"go":"beep")}}catch{}
+  try{if(!ctx)return;
+    const o=ctx.createOscillator(),g=ctx.createGain();
+    o.frequency.value=freq;g.gain.setValueAtTime(.3,ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+len);
+    o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+len)}catch{}
+}
+async function lock(){try{wake=await navigator.wakeLock?.request("screen")}catch{}}
+function unlock(){try{wake?.release()}catch{}wake=null;try{keep?.pause()}catch{}}
+
+function show(){
+  const s=cur();$("#run").classList.toggle("rest",s.kind==="rest");
+  $("#rcount").textContent=s.kind==="work"?`Round ${s.n} of ${s.of}`:`Rest after round ${s.n} of ${s.of}`;
+  $("#rname").textContent=s.name;
+  const nx=segs[idx+1];$("#rnext").textContent=nx?`Next: ${nx.name} · ${fmt(nx.dur)}`:"Last one";
+  $("#pp").textContent=startedAt==null?"Resume":"Pause";
+}
+function go(i){
+  idx=Math.min(Math.max(i,0),segs.length);elapsed=0;lastBeep=-1;
+  if(idx>=segs.length)return finish();
+  startedAt=now();show();
+}
+function finish(){
+  cancelAnimationFrame(raf);startedAt=null;beep(660,.2);setTimeout(()=>beep(880,.5),250);
+  $("#rcount").textContent="Done";$("#rname").textContent="Finished";$("#clock").textContent="0:00";
+  $("#rnext").textContent="";$("#bar i").style.width="100%";$("#pp").textContent="Again";unlock();idx=segs.length;
+}
+function tick(){
+  if(idx<segs.length){
+    const rem=cur().dur-el();
+    $("#clock").textContent=fmt(rem);$("#bar i").style.width=Math.min(100,100*el()/cur().dur)+"%";
+    const w=Math.ceil(rem);
+    if(startedAt!=null&&w<=3&&w>=1&&w!==lastBeep){lastBeep=w;beep(520,.12)}
+    if(rem<=0){beep(880,.4);go(idx+1)}
+  }
+  raf=requestAnimationFrame(tick);
+}
+$("#start").onclick=()=>{
+  segs=buildSegments(rounds,repeat);$("#edit").hidden=true;$("#run").hidden=false;document.body.classList.add("running");
+  go(0);cancelAnimationFrame(raf);tick();
+  initAudio();lock(); // audio and wake lock are optional; a failure must not block the timer
+};
+$("#pp").onclick=()=>{
+  if(idx>=segs.length){go(0);lock();initAudio();cancelAnimationFrame(raf);tick();return}
+  if(startedAt==null){startedAt=now();lock();initAudio()}else{elapsed=el();startedAt=null;unlock()}show();
+};
+$("#skip").onclick=()=>go(idx+1);
+$("#back").onclick=()=>{ // past 3s into a segment restarts it, otherwise previous one
+  if(idx<segs.length&&el()>3)go(idx);else go(idx>=segs.length?segs.length-1:idx-1)};
+$("#plus").onclick=()=>{if(idx<segs.length)elapsed-=10};
+$("#exit").onclick=()=>{cancelAnimationFrame(raf);unlock();startedAt=null;$("#run").hidden=true;$("#edit").hidden=false;document.body.classList.remove("running")};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&startedAt!=null){lock();ctx?.resume?.()}});
+$("#testSnd").onclick=async()=>{
+  const out=[];initAudio();beep(660,.3);speak("sound test");out.push("speech: "+(window.speechSynthesis?"available":"unavailable"));
+  out.push("webaudio: "+(ctx?ctx.state:"unavailable")+(window.ctxErr?" ("+window.ctxErr+")":"")+" ctor="+typeof window.AudioContext+"/"+typeof window.webkitAudioContext);
+  try{const a=pads[880];a.currentTime=0;await a.play();out.push("audio element ("+pads[880].currentSrc.split("/").pop().slice(0,24)+"): playing")}catch(e){out.push("audio element ("+(pads[880]?.currentSrc||"").split("/").pop().slice(0,24)+"): "+(e.name||e)+" "+(e.message||"")+" err="+(pads[880]?.error?.code??"-"))}
+  $("#sndInfo").textContent=out.join(" · ");
+};
+// Accent colour: swatch shows the light-mode shade; the page uses the matching shade for the current theme.
+const ACCENTS=[["green","Green","#0b7a53"],["blue","Blue","#1f5fcc"],["violet","Violet","#6d3fc4"],["pink","Pink","#b8306f"],["red","Red","#c0362c"],["teal","Teal","#0e7480"]];
+function setAccent(a){a==="green"?delete document.documentElement.dataset.accent:document.documentElement.dataset.accent=a;store.set("rt.accent",a);
+  document.querySelectorAll("#swatches button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c===a))}
+ACCENTS.forEach(([c,label,hex])=>{const b=document.createElement("button");b.dataset.c=c;b.style.setProperty("--sw",hex);
+  b.setAttribute("aria-label",label);b.title=label;b.onclick=()=>setAccent(c);$("#swatches").append(b)});
+setAccent(store.get("rt.accent","green"));
+render();
+</script>
